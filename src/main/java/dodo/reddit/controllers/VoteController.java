@@ -20,7 +20,7 @@ public class VoteController {
     private final VoteService voteService;
 
     @PostMapping("/vote")
-    public ResponseEntity<VoteDto> vote(@RequestBody VoteDto voteDto) throws Exception {
+    public ResponseEntity<VoteDto> vote(@RequestBody VoteDto voteDto) {
         return ResponseEntity.status(HttpStatus.ACCEPTED)
                 .body(voteService.vote(voteDto));
     }

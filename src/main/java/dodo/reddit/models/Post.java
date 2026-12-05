@@ -23,7 +23,7 @@ public class Post {
     @Lob
     private String description;
 
-    private Integer VoteCount;
+    private Integer voteCount;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "userId",referencedColumnName = "userId")

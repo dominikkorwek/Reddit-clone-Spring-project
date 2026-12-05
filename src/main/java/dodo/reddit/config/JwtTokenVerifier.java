@@ -3,7 +3,7 @@ package dodo.reddit.config;
 import com.google.common.base.Strings;
 import com.google.common.net.HttpHeaders;
 import io.jsonwebtoken.Claims;
-import io.jsonwebtoken.Jws;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -18,9 +18,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 import javax.crypto.SecretKey;
 import java.io.IOException;
-import java.util.Date;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -39,34 +37,30 @@ public class JwtTokenVerifier extends OncePerRequestFilter {
             return;
         }
 
+        String token = authorization.substring("Bearer ".length());
 
+        try {
+            // parseSignedClaims verifies the signature and rejects expired tokens
+            Claims claims = Jwts.parser()
+                    .verifyWith(secretKey).build()
+                    .parseSignedClaims(token)
+                    .getPayload();
 
-        String token = authorization.replace("Bearer " , "");
-        Jws<Claims> claimsJws = Jwts.parser()
-                .verifyWith(secretKey).build()
-                .parseSignedClaims(token);
+            List<?> auths = claims.get("authorities", List.class);
+            Set<SimpleGrantedAuthority> authorities = auths == null ? Set.of() : auths.stream()
+                    .map(String::valueOf)
+                    .map(SimpleGrantedAuthority::new)
+                    .collect(Collectors.toSet());
 
-        Date expire = claimsJws.getPayload().getExpiration();
-        Date now = new Date();
-
-        if (now.before(expire)){
-            filterChain.doFilter(request, response);
-            return;
-        }
-
-        String username = claimsJws.getPayload().getSubject();
-        var auths = (List<Map<String, String>>) claimsJws.getPayload().get("authorities");
-
-        Set<SimpleGrantedAuthority> authority = auths.stream()
-                .map(m -> new SimpleGrantedAuthority(m.get("authority")))
-                .collect(Collectors.toSet());
-
-        Authentication auth = new UsernamePasswordAuthenticationToken(
-                username, null, authority
-        );
-
+            Authentication auth = new UsernamePasswordAuthenticationToken(
+                    claims.getSubject(), null, authorities
+            );
             SecurityContextHolder.getContext().setAuthentication(auth);
-
+        } catch (JwtException | IllegalArgumentException e) {
+            // Invalid or expired token: leave the request unauthenticated,
+            // protected endpoints then answer 401 through the entry point.
+            SecurityContextHolder.clearContext();
+        }
 
         filterChain.doFilter(request, response);
     }

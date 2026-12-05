@@ -10,7 +10,9 @@ import dodo.reddit.repositories.PostRepository;
 import dodo.reddit.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -26,6 +28,8 @@ public class CommentService {
     private final UserRepository userRepository;
 
     public CommentDto save (CommentDto commentDto){
+        if (commentDto.postId() == null || commentDto.text() == null || commentDto.text().isBlank())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "postId and text are required");
         Post post = postRepository.findById(commentDto.postId()).orElseThrow();
         User user = authService.getCurrentUser();
 

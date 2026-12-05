@@ -7,20 +7,20 @@ import dodo.reddit.models.Subreddit;
 import dodo.reddit.models.User.User;
 import dodo.reddit.repositories.CommentRepository;
 import lombok.NonNull;
-import lombok.RequiredArgsConstructor;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Mapper(componentModel = "spring")
-@RequiredArgsConstructor
 public abstract class PostMapper {
+    @Autowired
     protected CommentRepository commentRepository;
 
     @Mapping(target = "postId",ignore = true)
     @Mapping(target = "createdDate", expression = "java(java.time.Instant.now())")
     @Mapping(target = "description", source = "postDto.description")
     @Mapping(target = "subreddit", source = "subreddit")
-    @Mapping(target ="VoteCount",constant = "0")
+    @Mapping(target = "voteCount", constant = "0")
     public abstract Post mapToPost(PostDto postDto, Subreddit subreddit, User user);
 
 
@@ -31,7 +31,7 @@ public abstract class PostMapper {
     public abstract PostDto mapToDto(Post post);
 
     protected Integer commentCount(Post post){
-        return commentRepository.findAllByPost(post).size();
+        return (int) commentRepository.countByPost(post);
     }
 
     protected String getDuration(@NonNull Post post){

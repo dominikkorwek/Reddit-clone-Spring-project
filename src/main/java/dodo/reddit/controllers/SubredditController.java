@@ -28,7 +28,7 @@ public class SubredditController {
     }
 
     @GetMapping("/getAll")
-    @PreAuthorize("hasRole('ROLE_USER')")
+    @PreAuthorize("hasRole('USER')")
     public ResponseEntity<List<SubredditDto>> getAllSubreddits(){
         return ResponseEntity
                 .status(HttpStatus.OK)

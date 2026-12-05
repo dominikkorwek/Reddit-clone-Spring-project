@@ -10,7 +10,9 @@ import dodo.reddit.repositories.SubredditRepository;
 import dodo.reddit.repositories.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
@@ -29,6 +31,8 @@ public class PostService {
 
     @Transactional
     public PostDto save(PostDto postDto) {
+        if (postDto.postName() == null || postDto.postName().isBlank() || postDto.subredditName() == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "postName and subredditName are required");
         Subreddit subreddit = subredditRepository.findByName(postDto.subredditName()).orElseThrow();
         User user = authService.getCurrentUser();
 

@@ -17,7 +17,7 @@ import java.util.List;
 public class PostController {
     private final PostService postService;
 
-    @PostMapping("/created")
+    @PostMapping("/create")
     public ResponseEntity<PostDto> createPost(@RequestBody PostDto post){
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(postService.save(post));

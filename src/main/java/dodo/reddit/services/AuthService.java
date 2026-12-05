@@ -34,6 +34,9 @@ public class AuthService {
 
     @Transactional
     public boolean singUp(SignRequest request){
+        if (isBlank(request.username()) || isBlank(request.password()) || isBlank(request.email()))
+            return false;
+
         User user = User.builder()
                 .username(request.username())
                 .email(request.email())
@@ -56,30 +59,38 @@ public class AuthService {
         Authentication authentication = new UsernamePasswordAuthenticationToken(request.username(),request.password());
         authentication = authenticationManager.authenticate(authentication);
         SecurityContextHolder.getContext().setAuthentication(authentication);
+        User user = userRepository.findByUsername(authentication.getName()).orElseThrow();
 
         return  AuthResponse.builder()
                 .jwtToken(tokenService.generateJwtToken(authentication))
-                .refreshToken(tokenService.generateRefreshToken().getToken())
-                .user(request.username())
+                .refreshToken(tokenService.generateRefreshToken(user).getToken())
+                .user(user.getUsername())
                 .expires(tokenService.getExpirationInDays())
                 .build();
     }
 
     public AuthResponse refreshToken(RefreshTokenRequest request){
-        tokenService.validateRefreshToken(request.refreshToken());
-        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        // The refresh endpoint is public and stateless, so the user comes from
+        // the stored refresh token, not from the security context.
+        User user = tokenService.getUserForRefreshToken(request.refreshToken());
+        Authentication authentication = new UsernamePasswordAuthenticationToken(
+                user.getUsername(), null, user.getAuthorities());
 
         return AuthResponse.builder()
                 .jwtToken(tokenService.generateJwtToken(authentication))
                 .refreshToken(request.refreshToken())
-                .user(request.username())
+                .user(user.getUsername())
                 .expires(tokenService.getExpirationInDays())
                 .build();
     }
 
 
+    private static boolean isBlank(String s){
+        return s == null || s.isBlank();
+    }
+
     public User getCurrentUser(){
         String username = SecurityContextHolder.getContext().getAuthentication().getName();
-        return userRepository.findUserByUsernameOrEmail(username,null).orElseThrow();
+        return userRepository.findByUsername(username).orElseThrow();
     }
 }

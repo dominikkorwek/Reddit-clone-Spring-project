@@ -10,8 +10,10 @@ import dodo.reddit.repositories.VoteRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Scope;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.Optional;
 
@@ -27,19 +29,30 @@ public class VoteService {
 
 
     @Transactional
-    public VoteDto vote(VoteDto voteDto) throws Exception {
+    public VoteDto vote(VoteDto voteDto) {
+        if (voteDto.voteType() == null || voteDto.postId() == null)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "voteType and postId are required");
+
         Post post = postRepository.findById(voteDto.postId()).orElseThrow();
         User user = authService.getCurrentUser();
+        int direction = voteDto.voteType().getDirection();
 
-        Optional<Vote> prefVoted = voteRepository.findTopByPostAndUserOrderByVoteIdDesc(post,user);
+        Optional<Vote> previous = voteRepository.findTopByPostAndUserOrderByVoteIdDesc(post, user);
+        Vote vote;
+        if (previous.isPresent()) {
+            vote = previous.get();
+            if (vote.getVoteType() == voteDto.voteType())
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "You have already voted " + voteDto.voteType() + " on this post");
+            // Switching from upvote to downvote (or back) moves the count by 2.
+            vote.setVoteType(voteDto.voteType());
+            post.setVoteCount(post.getVoteCount() + 2 * direction);
+        } else {
+            vote = voteMapper.mapToVote(voteDto, post, user);
+            post.setVoteCount(post.getVoteCount() + direction);
+        }
 
-        if (prefVoted.isPresent() &&
-                prefVoted.get().getVoteType().equals(voteDto.voteType()))
-            throw new Exception("You have already" + voteDto.voteType());
-
-        post.setVoteCount(post.getVoteCount() + voteDto.voteType().getDirection());
-
-        Vote vote = voteRepository.save(voteMapper.mapToVote(voteDto,post,user));
+        vote = voteRepository.save(vote);
         postRepository.save(post);
         return voteMapper.mapToDto(vote);
     }
